@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>오늘의 주인공은? 학생 번호 뽑기</title>
+<style>
+  :root {
+    --bg: #fdf8f1;
+    --ink: #2b2a33;
+    --muted: #8a8794;
+    --accent: #ff6b4a;
+    --accent-dark: #e2512f;
+    --card: #ffffff;
+    --line: #ece5da;
+    --off: #e9e4dc;
+    --picked: #ffd8cc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 28px 16px 40px;
+  }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); margin: 0 0 22px; font-size: 0.95rem; }
+
+  .stage {
+    width: min(520px, 100%);
+    aspect-ratio: 16 / 10;
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 10px 30px rgba(60, 40, 20, 0.08);
+    position: relative;
+    overflow: hidden;
+  }
+  .number {
+    font-size: clamp(6rem, 26vw, 11rem);
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    transition: transform 0.2s;
+  }
+  .number.rolling { color: var(--muted); }
+  .number.done { color: var(--accent); animation: pop 0.45s ease-out; }
+  .unit { font-size: 1.1rem; color: var(--muted); margin-top: 6px; min-height: 1.4em; }
+  @keyframes pop {
+    0% { transform: scale(0.6); }
+    60% { transform: scale(1.15); }
+    100% { transform: scale(1); }
+  }
+
+  .controls { display: flex; gap: 10px; margin: 22px 0 10px; flex-wrap: wrap; justify-content: center; }
+  button {
+    font: inherit;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 22px;
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .draw {
+    background: var(--accent);
+    color: white;
+    font-size: 1.25rem;
+    padding: 16px 44px;
+    box-shadow: 0 6px 0 var(--accent-dark);
+  }
+  .draw:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--accent-dark); }
+  .draw:disabled { opacity: 0.5; cursor: not-allowed; }
+  .ghost { background: transparent; border: 2px solid var(--line); color: var(--ink); }
+  .ghost:hover { background: #fff; }
+
+  .options {
+    display: flex; gap: 18px; align-items: center; flex-wrap: wrap; justify-content: center;
+    color: var(--ink); font-size: 0.95rem; margin-bottom: 18px;
+  }
+  .options label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .options input[type="number"] {
+    width: 64px; font: inherit; padding: 4px 8px; border: 2px solid var(--line); border-radius: 10px; text-align: center;
+  }
+  .status { color: var(--muted); font-size: 0.9rem; margin-bottom: 10px; text-align: center; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 6px;
+    width: min(520px, 100%);
+  }
+  .seat {
+    aspect-ratio: 1;
+    border-radius: 10px;
+    background: var(--card);
+    border: 2px solid var(--line);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    user-select: none;
+    font-size: 0.95rem;
+    transition: background 0.15s;
+  }
+  .seat.picked { background: var(--picked); border-color: var(--accent); color: var(--accent-dark); }
+  .seat.absent { background: var(--off); color: #b6b0a6; text-decoration: line-through; border-style: dashed; }
+  .seat.flash { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .legend { color: var(--muted); font-size: 0.82rem; margin-top: 8px; text-align: center; }
+
+  .history { width: min(520px, 100%); margin-top: 20px; }
+  .history h2 { font-size: 0.95rem; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; }
+  .chip {
+    background: var(--card); border: 2px solid var(--line); border-radius: 999px;
+    padding: 3px 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .chip:first-child { border-color: var(--accent); color: var(--accent-dark); }
+  .empty { color: #c0b9ae; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+  <h1>🎯 오늘의 주인공은?</h1>
+  <p class="sub">버튼을 누르거나 스페이스바를 눌러 번호를 뽑으세요</p>
+
+  <div class="stage">
+    <div class="number" id="number">?</div>
+    <div class="unit" id="unit">&nbsp;</div>
+  </div>
+
+  <div class="controls">
+    <button class="draw" id="drawBtn">뽑기!</button>
+    <button class="ghost" id="resetBtn">처음부터</button>
+  </div>
+
+  <div class="options">
+    <label>학생 수 <input type="number" id="total" min="2" max="60" value="25"> 명</label>
+    <label><input type="checkbox" id="noRepeat" checked> 이미 뽑힌 번호 제외</label>
+  </div>
+
+  <div class="status" id="status"></div>
+  <div class="grid" id="grid"></div>
+  <div class="legend">5번·9번은 결번이라 빠져 있어요 · 번호를 누르면 결석/제외 처리됩니다 · 주황색은 이미 뽑힌 번호</div>
+
+  <div class="history">
+    <h2>뽑힌 순서</h2>
+    <div class="chips" id="chips"><span class="empty">아직 없어요</span></div>
+  </div>
+
+<script>
+  const numberEl = document.getElementById('number');
+  const unitEl = document.getElementById('unit');
+  const drawBtn = document.getElementById('drawBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const totalEl = document.getElementById('total');
+  const noRepeatEl = document.getElementById('noRepeat');
+  const gridEl = document.getElementById('grid');
+  const chipsEl = document.getElementById('chips');
+  const statusEl = document.getElementById('status');
+
+  let total = 25;
+  const missing = new Set([5, 9]); // 결번
+  let absent = new Set();
+  let history = [];
+  let rolling = false;
+
+  // 공정한 난수 (crypto 사용)
+  function randInt(n) {
+    if (window.crypto && crypto.getRandomValues) {
+      const buf = new Uint32Array(1);
+      const limit = Math.floor(0x100000000 / n) * n;
+      do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+      return buf[0] % n;
+    }
+    return Math.floor(Math.random() * n);
+  }
+
+  function candidates() {
+    const list = [];
+    for (let i = 1; i <= total; i++) {
+      if (missing.has(i) || absent.has(i)) continue;
+      if (noRepeatEl.checked && history.includes(i)) continue;
+      list.push(i);
+    }
+    return list;
+  }
+
+  function buildGrid() {
+    gridEl.innerHTML = '';
+    for (let i = 1; i <= total; i++) {
+      if (missing.has(i)) continue;
+      const d = document.createElement('div');
+      d.className = 'seat';
+      d.textContent = i;
+      d.dataset.n = i;
+      d.addEventListener('click', () => {
+        if (rolling) return;
+        absent.has(i) ? absent.delete(i) : absent.add(i);
+        render();
+      });
+      gridEl.appendChild(d);
+    }
+    render();
+  }
+
+  function render() {
+    gridEl.querySelectorAll('.seat').forEach(s => {
+      const n = +s.dataset.n;
+      s.classList.toggle('absent', absent.has(n));
+      s.classList.toggle('picked', history.includes(n) && !absent.has(n));
+    });
+    if (history.length === 0) {
+      chipsEl.innerHTML = '<span class="empty">아직 없어요</span>';
+    } else {
+      chipsEl.innerHTML = history.slice().reverse()
+        .map(n => `<span class="chip">${n}번</span>`).join('');
+    }
+    const left = candidates().length;
+    statusEl.textContent = left > 0
+      ? `뽑을 수 있는 번호: ${left}개` + (absent.size ? ` (제외 ${absent.size}명)` : '')
+      : '모든 번호를 뽑았어요! “처음부터”를 눌러 다시 시작하세요.';
+    drawBtn.disabled = left === 0 || rolling;
+  }
+
+  function flashSeat(n) {
+    gridEl.querySelectorAll('.seat.flash').forEach(s => s.classList.remove('flash'));
+    const s = gridEl.querySelector(`.seat[data-n="${n}"]`);
+    if (s) s.classList.add('flash');
+  }
+
+  function draw() {
+    const pool = candidates();
+    if (rolling || pool.length === 0) return;
+    rolling = true;
+    drawBtn.disabled = true;
+    unitEl.innerHTML = '두구두구…';
+    numberEl.className = 'number rolling';
+
+    const winner = pool[randInt(pool.length)];
+    let delay = 40;
+    let steps = 0;
+    const maxSteps = 22;
+
+    function tick() {
+      const n = pool[randInt(pool.length)];
+      numberEl.textContent = n;
+      flashSeat(n);
+      steps++;
+      if (steps < maxSteps) {
+        delay *= 1.12;
+        setTimeout(tick, delay);
+      } else {
+        numberEl.textContent = winner;
+        flashSeat(winner);
+        numberEl.className = 'number';
+        void numberEl.offsetWidth;
+        numberEl.className = 'number done';
+        unitEl.textContent = `${winner}번 학생!`;
+        history.push(winner);
+        rolling = false;
+        setTimeout(() => {
+          gridEl.querySelectorAll('.seat.flash').forEach(s => s.classList.remove('flash'));
+        }, 1200);
+        render();
+      }
+    }
+    tick();
+  }
+
+  function reset() {
+    if (rolling) return;
+    history = [];
+    numberEl.textContent = '?';
+    numberEl.className = 'number';
+    unitEl.innerHTML = '&nbsp;';
+    render();
+  }
+
+  drawBtn.addEventListener('click', draw);
+  resetBtn.addEventListener('click', reset);
+  noRepeatEl.addEventListener('change', render);
+  totalEl.addEventListener('change', () => {
+    let v = parseInt(totalEl.value, 10);
+    if (isNaN(v)) v = 25;
+    v = Math.max(2, Math.min(60, v));
+    totalEl.value = v;
+    total = v;
+    absent = new Set([...absent].filter(n => n <= total));
+    history = history.filter(n => n <= total);
+    buildGrid();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
+      e.preventDefault();
+      draw();
+    }
+  });
+
+  buildGrid();
+</script>
+</body>
+</html>
